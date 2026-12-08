@@ -17,6 +17,7 @@ const setNavbar = (open) => {
   navbar.classList.toggle("active", open);
   navToggler.setAttribute("aria-expanded", String(open));
   navToggler.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  updateActionBar();
 };
 
 navToggler.addEventListener("click", () => setNavbar(!navbar.classList.contains("active")));
@@ -50,6 +51,33 @@ const onScroll = () => {
 };
 window.addEventListener("scroll", onScroll, { passive: true });
 onScroll();
+
+
+/**
+ * mobile quick-action bar: visible once the hero has scrolled away,
+ * hidden while the booking section is in view or the mobile nav is open
+ */
+
+const actionBar = $("[data-action-bar]");
+let heroGone = false;
+let apptInView = false;
+
+function updateActionBar() {
+  if (!actionBar) return;
+  const show = heroGone && !apptInView && !navbar.classList.contains("active");
+  actionBar.classList.toggle("is-visible", show);
+  document.body.classList.toggle("bar-on", show);
+}
+
+if (actionBar && "IntersectionObserver" in window) {
+  const watch = (el, fn) => {
+    if (!el) return;
+    new IntersectionObserver(([entry]) => { fn(entry); updateActionBar(); }).observe(el);
+  };
+  // hero is "gone" once it is out of view and above the viewport
+  watch($("#home"), (entry) => { heroGone = !entry.isIntersecting && entry.boundingClientRect.top < 0; });
+  watch($("#appointment"), (entry) => { apptInView = entry.isIntersecting; });
+}
 
 
 /**
@@ -131,6 +159,21 @@ filterBtns.forEach((btn) => {
     });
   });
 });
+
+
+/**
+ * "Book with <barber>" links preselect that barber in the booking form
+ */
+
+const barberSelect = $("#b-barber");
+if (barberSelect) {
+  $$("[data-book-barber]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const name = link.dataset.bookBarber;
+      if ($$("option", barberSelect).some((o) => o.value === name)) barberSelect.value = name;
+    });
+  });
+}
 
 
 /**
@@ -227,11 +270,43 @@ const now = new Date();
 const todayRow = $(`.hours tr[data-day="${now.getDay()}"]`);
 if (todayRow) todayRow.classList.add("today");
 
-const statusEl = $("[data-open-status]");
-if (statusEl) {
-  const range = hours[now.getDay()];
-  const hr = now.getHours() + now.getMinutes() / 60;
-  statusEl.textContent = range && hr >= range[0] && hr < range[1]
-    ? "Open now. Walk-ins welcome."
-    : "Closed right now. Book ahead and we will have a chair ready.";
+if (todayRow) todayRow.setAttribute("aria-current", "date");
+
+// every [data-open-status] element: the contact card has the full sentence (and aria-live),
+// elements with data-open-short (hero, CTA band) get a compact pill label
+const range = hours[now.getDay()];
+const hr = now.getHours() + now.getMinutes() / 60;
+const isOpen = Boolean(range && hr >= range[0] && hr < range[1]);
+$$("[data-open-status]").forEach((el) => {
+  const short = el.hasAttribute("data-open-short");
+  el.textContent = isOpen
+    ? (short ? "Open now" : "Open now. Walk-ins welcome.")
+    : (short ? "Closed right now" : "Closed right now. Book ahead and we will have a chair ready.");
+  el.classList.toggle("is-open", isOpen);
+  el.classList.toggle("is-closed", !isOpen);
+});
+
+
+/**
+ * hero stats count-up (ends on the exact markup values; skipped for reduced motion)
+ */
+
+const counters = $$("[data-count]");
+if (counters.length && !reduceMotion) {
+  const duration = 1400;
+  const start = performance.now() + 600; // after the hero load-in
+  counters.forEach((el) => {
+    const final = el.textContent;
+    const target = parseFloat(el.dataset.count);
+    const decimals = Number(el.dataset.decimals || 0);
+    const suffix = el.dataset.suffix || "";
+    el.textContent = (0).toFixed(decimals) + suffix;
+    const tick = (t) => {
+      const p = Math.min(Math.max((t - start) / duration, 0), 1);
+      if (p >= 1) { el.textContent = final; return; }
+      el.textContent = (target * (1 - Math.pow(1 - p, 3))).toFixed(decimals) + suffix;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
