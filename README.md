@@ -18,7 +18,7 @@ then visit http://localhost:8000/. All asset paths are relative, so the site als
 
 ## Structure
 
-- `index.html` - single page: hero, services, pricing, barbers, gallery, reviews, booking form, contact
+- `index.html` - single page: hero, service marquee, services, pricing, barbers, gallery, reviews, call-to-action band, booking form, contact
 - `assets/css/style.css` - design tokens and styles; `flaticon.min.css` is the icon font
-- `assets/js/script.js` - nav, pricing filter, form validation, open-now status
+- `assets/js/script.js` - nav, mobile action bar, pricing filter, form validation, open-now status, hero count-up
 - `assets/images/` - photos used by the page
